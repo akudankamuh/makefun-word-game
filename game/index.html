@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Letter Exchange — Buy low. Spell high.</title>
+<style>
+  :root { --bg:#0d1420; --panel:#16233a; --panel2:#1d2f4d; --ink:#e8eef7; --dim:#93a5c0;
+          --gold:#f5b942; --green:#3ecf6f; --red:#f0564f; --tile:#24365a; --tile2:#2f4a7d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:ui-rounded,"Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:880px; margin:0 auto; padding:18px 14px 40px; }
+  h1 { margin:4px 0 0; font-size:30px; letter-spacing:.5px; }
+  h1 .x { color:var(--gold); }
+  .tag { color:var(--dim); margin:2px 0 14px; }
+  .hud { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .stat { background:var(--panel); border:1px solid #2a3f63; border-radius:12px; padding:8px 14px; min-width:110px; }
+  .stat b { display:block; font-size:20px; color:var(--gold); }
+  .stat span { font-size:12px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
+  .event { background:linear-gradient(90deg,#3a2b12,#57420f); border:1px solid var(--gold);
+           border-radius:12px; padding:10px 14px; margin-bottom:12px; }
+  .event b { color:var(--gold); }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:680px){ .cols{grid-template-columns:1fr;} }
+  .panel { background:var(--panel); border:1px solid #2a3f63; border-radius:12px; padding:12px; }
+  .panel h2 { margin:0 0 8px; font-size:14px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); }
+  .market { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  .cell { background:var(--panel2); border:1px solid #33507f; border-radius:8px; padding:5px 2px;
+          text-align:center; cursor:pointer; font-size:13px; user-select:none; }
+  .cell:hover { border-color:var(--gold); }
+  .cell b { display:block; font-size:16px; }
+  .up { color:var(--green); } .down { color:var(--red); } .flat { color:var(--dim); }
+  .rack { display:flex; gap:7px; flex-wrap:wrap; min-height:56px; }
+  .tile { width:46px; height:52px; background:var(--tile2); border:2px solid #4d6fa8; border-radius:9px;
+          display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; user-select:none; }
+  .tile b { font-size:22px; } .tile small { color:var(--gold); font-size:11px; }
+  .tile.used { opacity:.28; pointer-events:none; }
+  .tray { display:flex; gap:7px; flex-wrap:wrap; min-height:56px; background:#0a101d; border:1px dashed #33507f; border-radius:9px; padding:5px; }
+  .tray .tile { background:#5a3d10; border-color:var(--gold); }
+  .pay { font-size:17px; margin:9px 0; } .pay b { color:var(--green); }
+  button { background:var(--gold); color:#1a1405; border:0; border-radius:10px; padding:10px 16px;
+           font-weight:700; font-size:15px; cursor:pointer; margin:0 6px 6px 0; }
+  button.ghost { background:var(--panel2); color:var(--ink); border:1px solid #4d6fa8; }
+  button:disabled { opacity:.4; cursor:default; }
+  #log { background:#0a101d; border:1px solid #22355a; border-radius:12px; padding:10px 14px;
+         height:150px; overflow-y:auto; font-size:14px; line-height:1.45; margin-top:12px; white-space:pre-wrap; }
+  .rules { color:var(--dim); font-size:13.5px; line-height:1.5; margin-top:14px; }
+  .over { text-align:center; padding:26px 10px; }
+  .over b { font-size:26px; color:var(--gold); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>THE LETTER <span class="x">EXCHANGE</span></h1>
+  <p class="tag">Buy low. Spell high. Turn 50 coins into 300+ in 10 rounds of trading letters.</p>
+  <div class="hud">
+    <div class="stat"><b id="coins">50</b><span>coins</span></div>
+    <div class="stat"><b id="round">1 / 10</b><span>round</span></div>
+    <div class="stat"><b id="goal">300</b><span>goal</span></div>
+    <div class="stat"><b id="buys">2</b><span>buys left</span></div>
+  </div>
+  <div class="event" id="event"></div>
+  <div class="cols">
+    <div class="panel"><h2>Market — click a letter to buy it</h2><div class="market" id="market"></div></div>
+    <div class="panel">
+      <h2>Your rack — click letters to build a word</h2>
+      <div class="rack" id="rack"></div>
+      <h2 style="margin-top:10px;">Your word</h2>
+      <div class="tray" id="tray"></div>
+      <div class="pay" id="pay"></div>
+      <button id="cash">Cash in word</button>
+      <button class="ghost" id="clear">Clear</button>
+      <button class="ghost" id="sellmode">Sell mode: off</button>
+      <button class="ghost" id="pass">Pass round</button>
+    </div>
+  </div>
+  <div id="log"></div>
+  <p class="rules"><b>How it works:</b> every letter has a market price that drifts after each round.
+  Cash in a word (3–8 letters from your rack, must be in the dictionary) to earn the sum of its letters'
+  current prices × a length bonus (3→×1, 4→×1.5, 5→×2, 6→×2.5, 7→×3, 8→×3.5).
+  Buy up to 2 letters per round before cashing in; sell letters back at half price.
+  One market event shakes up every round — Vowel Rush, Crash, Bull Run… Finish with 300+ to beat the Exchange.</p>
+</div>
+<script>
+"use strict";
+const WORDS = new Set(("able acid actor aged all almond also amber anchor and ant apple are area army art ash atom aunt auto away axis baby back bacon bagel bake bald ball banana band bank bare bark barley barn base bash basil basket bat bath battle bay beach beam bean bear beat beauty beaver bed bee beef been beer beetle before begin behind bell belt bend benefit bent berry beside best better beyond bible bid big bike bill bird birth bison bit bite black blade blame blank blanket blast blaze bleed bless blind block blood blow blue board boat body boil bold bolt bomb bond bone book boost boot border born borrow boss both bother bottle bottom bounce bound bowl box boy brain branch brave bread break breast breath brick bride bridge bridle brief bright bring broad broke brook broom brother brown brush bubble bucket budget buffalo bug build bulk bull bullet bunch burden burger burn burst bury bus bush business busy but butter button buyer cable cage cake calf call called calm came camel camera camp can canal cancer candle candy canvas cap capital captain car card care career carrot carry case cash cashew cast castle cat catch cattle cause cave cease cell cent center century cereal chain chair chalk champion chance change chapter charge chart chase cheap check cheese cherry chest chestnut chicken chief child chili chive choice choose chorus church cider cilantro cinnamon circle citizen city civil claim class clean clear clerk click client cliff climb clinic clock close cloth cloud club clue coach coast coat cocoa coconut code coffee coin cold collapse collar collect college color colt column comb combine comedy comfort company compare compete complete complex compose computer concept concert conduct conflict congress connect consent consider consist constant contact contain content contest context continue contract control convert cook cookie cool cope copper copy coral corn corner correct cost cotton couch could count county couple course court cover cow crab crack craft crash crayon crazy cream create credit creek crew cricket crime crisis critic crop cross crow crowd crown crucial cry culture cumin cup cure curious current curry curtain curve custom cut cycle daily damage dance danger dare dark data date daughter dawn day dead deal dear death debate debt decade decide declare deep deer defeat defend degree delay deliver demand demo dense deny depart depend depth deputy derive describe desert design desk despite detail detect develop device devil dew diagram dial diamond did die diet differ digest digital dill direct dirty disc discover discuss disease dish display distance ditch dive divide dock doctor dog doll domain donkey door dose double doubt dough down dozen draft drag dragon drain drama draw dream dress drift drill drink drive drop drum dry duck due dull dump dust duty each eager eagle early earn earth ease easel east easy eat ebony echo economic edge edit effort egg eight either elbow elder elect element elephant elm else email emerge emotion empire employ empty enable end enemy energy engine english enhance enjoy enough ensure enter entire entry equal equip error escape essay estate estimate ethic evaluate even evening event every evidence evil exact exam example exceed exchange excite excuse exercise exist exit expand expect expense expert explain export expose express extend extra eye fabric face fact factor fail fair faith fall false family famous fancy far farm fashion fast fate father fault favor fear feather feature february federal fee feed feel fellow female fence fennel festival few field fierce fifth fig fight figure file fill film final finance finch find fine finger finish fire firm first fiscal fish fit fitness fix flag flame flash flat flavor flee flesh flight float flood floor flour flow flute fly foal focus fog fold folk follow food foot for force foreign forest forget form formal format former forth fortune forward found fox frame free freedom freeze frequent fresh fridge friend frog from front frost fruit fuel full fun function fund funeral funny fur further future gain galaxy gallery game gap garage garden garlic gas gate gather gay gear gecko gender gene general gentle get gift ginger giraffe girl give glad glass global glory glove goal goat god gold golf good goose gorilla govern grab grace grade grain grand granite grant grape graph grasp grass grave gray great green greet grid grief grin grip grocery ground group grow growth guard guess guest guide guilty guitar gun habit had hair half hall ham hand handle hang happen happy harbor hard harm harmony has hat hate have hawk hay hazard hazel head health hear heart heat heaven heavy heel height hell hello helmet help hen hence her herb here hero hers herself hey hide high highway hill him himself hint hip hippo hire his history hit hobby hockey hold hole holiday holy home honest honey honor hope horn hornet horse hospital host hotel hour house how however huge human humor hunt hurry hurt husband ice idea ideal identify identity ignore ill illegal image imagine impact imply import impose impress improve inch incident include income increase indeed index indicate indoor industry infant inform initial injury inner input inquiry insect inside insight insist inspire install instance instead intend intense interest internal internet into invent invest invite involve iron island issue item its itself ivory ivy jacket jade jail jam japanese jeans jet jewel job join joint joke journal journey joy judge juice jump jungle junior jury just keep key kick kid kill kind king kiss kitchen kiwi knee knife knight knock know koala lab label labor lack ladder lady lake lamb lamp land lane language lap laptop large largely lark laser last late later laugh laundry law lawn lawsuit layer lazy lead leader leaf league lean learn least leather leave lecture left leg legal legend lemon lend length less lesson let letter level liberal library license life lift light like lime limit line linen link lion lip liquid list listen little live lizard load loan local locate lock log logic lonely long look loose lose loss lot loud love low lower luck luggage lunch lung machine mad magazine magic mail main major make male mall man manage mango manner many map marble mare margin marine mark marker market marriage married mars mask mass master match mate math matter mattress may maybe meal mean measure meat media medical meet melody melon member memory mental mention menu mere merely mess metal meter method middle might mild mile milk mill millet mind mine minimum minor mint minute miracle mirror miss mission mistake mix mode model modern modest mom moment money monitor monkey month mood moon moose moral more morning mortgage most moth mother motion motor mount mouse mouth move movie much mud muffin mug mule multiple murder muscle museum music must mutual myself native nature near nearby nearly neat neck need needle negative neighbor neither nerve nest net network never new news next nice night nine noble nobody nod noise none nor normal north nose not note nothing notice notion novel now nuclear number nurse nut oak oat oats observe obtain obvious occasion occupy occur ocean off offense offer office officer often oil old olympic omelet once one ongoing onion online only onto opal open operate opinion opponent oppose option orange order ordinary oregano organ organic origin other others otter our out outcome outer outlet outline output outside oven over overall overcome owe owl own owner pace pack package page pain paint pair pajamas palace pale pan pancake panda panel panic pant pants papaya paper paprika parade parent park parsley part partly partner party pass passage past pasta patch path patient pattern pause pay pea peace peach peak peanut pear pearl peer pen penalty pencil people pepper per perfect perform perhaps period permit person personal persuade pet phase phone photo phrase physical piano pick picture pie piece pier pig pile pillow pilot pin pink pioneer pipe pitch pizza place plain plan plane planet planning plant plastic plate platform play player please pleasure plenty plot plum plus pocket poem poet point pole police policy poll pond pony pool poor pop popcorn popular porch port pose position positive possess possible post pot potato pound pour poverty powder power pray predict prefer pregnant premise prepare presence present press pressure pretend pretty prevent price pride priest primary prime print prior prison private prize probably problem proceed process produce profile profit program progress project promise prompt proof proper property proposal propose prospect protect proud prove provide public publish pull pulse pump pupil purchase pure purpose pursue push put quality quarter queen question quick quiet quit quite quote rabbit race racial radio rail rain raise range rank rapid rare rat rate rather ratio raven raw razor reach react read ready real realm rear reason rebel recall receive recent recess recipe record recover red reduce refer reform refugee refuse region register regular regulate reject relate relation relative relax release relevant relief religion rely remain remark remember remind remote remove rent repair repeat replace reply report republic request require rescue research resemble resident resist resolve resort resource respect respond response rest restore restrict result retain retire return reveal revenue review reward rhino rhythm ribbon rice rich rid ride rifle right ring riot rise risk rival river road robin rock rocket role roll roof rookie room root rope rose rosemary roughly round route routine row rub rubber ruby rule run rural rush rye sacred sad saddle safe sage sail salad salary sale salt same sample sanction sand satin sauce sausage save say scale scan scarf scenario scene schedule scheme scholar school science scissors scope score scratch screen script sea search season seat second secret section security see seek segment seize select self sell seminar senior sense sentence separate sequence series serious serve session set setting settle seven several sex sexual shade shake shall shame shampoo shape share shark sharp she sheep sheet shelf shell shelter shield shift shine ship shirt shock shoe shoot shop shore short shorts shot should shoulder shout show shower shrimp shut shy sick side sigh sight sign signal silent silk silly silver similar simple simply sin since sing single sink sir sister sit site six size ski skill skin skirt sky slave sleep sleeve slice slide slight slim slip slope slow small smart smell smile smoke smooth snail snake snap snow soap soccer social society sock soda soft software soil solar sold soldier solid solution solve some son song soon sorghum sorry sort soul sound soup source south southern space spare speak special species specific speech speed spend sphere spice spider spill spin spirit split sponsor spoon sport spot spread spring square squeeze stable staff stage stair stallion stand star stare start state station status stay steady steak steal steel stem step stick still stir stock stomach stone stop store storm story stove straight strange strategy straw stream street strength stress stretch strict strike string strip stroke strong student studio study stuff stupid style subject submit succeed such sudden suffer sugar suggest suicide suit summer sun super supply support suppose supreme sure surface surgery surprise survey survive sushi suspect sustain swan swap swear sweater sweep sweet swim swing sword symbol symptom system table tablet taco tactic tail take tale talent talk tall tank tap tape target task taste tax taxi taxpayer tea teach team tear teen tell ten tend tennis tension tent term terrible terror test text than thank that the their theme then theory therapy there these they thick thief thing think third this those though thought thousand thread threat three throat through throw thus thyme ticket tie tiger tight time tin tiny tip tire title toad toast tobacco today toe together tomato tomorrow ton tone tongue tonight too tool tooth top topic toss total touch tough tour toward towel tower town toy trace track trade traffic tragedy trail train transfer travel treat treaty tree trend trial tribe trick trip troop trouble truck true truly trumpet trust truth try tube tumor tune tunnel turkey turmeric turn turtle twelve twenty twice twin two type typical uncle under undergo uniform union unique unit united universe unknown unless unlike unlikely until upon upper urban urge use used useful user usual utility vacation valley valuable value van vanilla variable variety various vary vast vehicle velvet venture venus verbal verdict verse version very vessel veteran via victim victory view village vinegar violate violence violent violin virus visible vision visit visual vital voice volume vote voter waffle wage wait wake walk wall wallet walnut wander want war warm warn was wash wasp waste watch water wave way weak wealth weapon wear weather weave web wedding week weird welcome welfare well west western wet whale what whatever wheat wheel when whenever where whereas whether which while whisper whistle white who whole whom whose why wide widely wife wild will win wind window wine wing winner winter wipe wire wisdom wise wish with withdraw within without witness wizard wolf woman wonder wood wooden wool word work worker world worried worry worth would wound wrap wren wrist write wrong yard yeah year yeast yell yellow yes yet yield you young your yours yourself youth zebra zinc zipper zone").split(" "));
+const BASE = {e:2,a:2,i:2,o:2,n:2,r:2,t:2,l:2,s:2,u:2,d:3,g:3,b:4,c:4,m:4,p:4,f:5,h:5,v:5,w:5,y:5,k:6,j:7,x:7,q:8,z:8};
+const BAG = "eeeeeeeeeeeeaaaaaaaaaiiiiiiiiioooooooonnnnnnrrrrrrttttttllllssssuuuu" + "ddddgggbbccmmppffhhvvwwyykjxqz";
+const MULT = {3:1,4:1.5,5:2,6:2.5,7:3,8:3.5};
+const GOAL = 300, ROUNDS = 10;
+let seed = (Date.now() % 2147483647) >>> 0;
+function rnd() { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+const draw = () => BAG[Math.floor(rnd() * BAG.length)];
+const EVENTS = [
+  { id:"quiet",  name:"QUIET DAY",   text:"No market drama. Pure spelling skill." },
+  { id:"vowel",  name:"VOWEL RUSH",  text:"Vowels (A E I O U) pay DOUBLE inside words this round." },
+  { id:"big",    name:"BIG BOARD",   text:"Words of 6+ letters pay an extra x1.5 this round." },
+  { id:"crash",  name:"CRASH!",      text:"Every letter is 1 coin cheaper this round (buying AND cashing in)." },
+  { id:"bull",   name:"BULL RUN",    text:"Every letter is 1 coin pricier this round (buying AND cashing in)." },
+  { id:"sample", name:"FREE SAMPLE", text:"The Exchange hands you one free letter, on the house." } ];
+let G;
+function newGame() {
+  G = { prices:{...BASE}, prev:{...BASE}, coins:50, round:1, rack:[], event:EVENTS[0], buys:0, tray:[], sell:false, over:false, played:[] };
+  while (G.rack.length < 7) G.rack.push(draw());
+  log("Welcome to the Exchange floor. Buy low, spell high!");
+  render();
+}
+const mod = () => G.event.id === "crash" ? -1 : G.event.id === "bull" ? 1 : 0;
+const price = ch => Math.max(1, G.prices[ch] + mod());
+const pay1 = ch => { let p = price(ch); if (G.event.id === "vowel" && "aeiou".includes(ch)) p *= 2; return p; };
+function wordPay(w) { let s = 0; for (const ch of w) s += pay1(ch); let m = MULT[w.length] || 1;
+  if (G.event.id === "big" && w.length >= 6) m *= 1.5; return { s, m, total: Math.floor(s * m) }; }
+function log(msg) { const el = document.getElementById("log"); el.textContent += (el.textContent ? "\n" : "") + msg; el.scrollTop = el.scrollHeight; }
+function render() {
+  document.getElementById("coins").textContent = G.coins;
+  document.getElementById("round").textContent = Math.min(G.round, ROUNDS) + " / " + ROUNDS;
+  document.getElementById("buys").textContent = 2 - G.buys;
+  document.getElementById("event").innerHTML = "<b>" + G.event.name + "</b> — " + G.event.text;
+  const mk = document.getElementById("market"); mk.innerHTML = "";
+  for (const ch of Object.keys(G.prices).sort()) {
+    const d = G.prices[ch] - G.prev[ch];
+    const c = document.createElement("div"); c.className = "cell";
+    c.innerHTML = "<b>" + ch.toUpperCase() + "</b>" + price(ch) + " <span class='" +
+      (d > 0 ? "up'>▲" : d < 0 ? "down'>▼" : "flat'>–") + "</span>";
+    c.title = "Buy " + ch.toUpperCase() + " for " + price(ch) + " coins";
+    c.onclick = () => buy(ch); mk.appendChild(c);
+  }
+  const rk = document.getElementById("rack"); rk.innerHTML = "";
+  G.rack.forEach((ch, i) => {
+    const t = document.createElement("div"); t.className = "tile" + (G.tray.includes(i) ? " used" : "");
+    t.innerHTML = "<b>" + ch.toUpperCase() + "</b><small>" + pay1(ch) + "c</small>";
+    t.onclick = () => { if (G.sell) sellLetter(i); else { G.tray.push(i); render(); } };
+    rk.appendChild(t);
+  });
+  const tr = document.getElementById("tray"); tr.innerHTML = "";
+  G.tray.forEach((ri, ti) => {
+    const ch = G.rack[ri];
+    const t = document.createElement("div"); t.className = "tile";
+    t.innerHTML = "<b>" + ch.toUpperCase() + "</b><small>" + pay1(ch) + "c</small>";
+    t.onclick = () => { G.tray.splice(ti, 1); render(); };
+    tr.appendChild(t);
+  });
+  const w = G.tray.map(i => G.rack[i]).join("");
+  const payEl = document.getElementById("pay");
+  if (w.length >= 3) {
+    if (!WORDS.has(w)) payEl.innerHTML = "<b style='color:var(--red)'>" + w.toUpperCase() + "</b> is not in the dictionary.";
+    else { const p = wordPay(w); payEl.innerHTML = "<b>" + w.toUpperCase() + "</b> = " + p.s + " × " + p.m + " = <b>+" + p.total + " coins</b>"; }
+  } else payEl.textContent = w.length ? w.toUpperCase() + " — add " + (3 - w.length) + " more letter(s)." : "Build a word of 3+ letters.";
+  document.getElementById("cash").disabled = !(w.length >= 3 && WORDS.has(w));
+  document.getElementById("sellmode").textContent = "Sell mode: " + (G.sell ? "ON (click a rack letter to sell it)" : "off");
+}
+function buy(ch) {
+  if (G.over) return;
+  if (G.buys >= 2) return log("No buys left this round (max 2).");
+  if (G.rack.length >= 9) return log("Your rack is full (9).");
+  const c = price(ch);
+  if (G.coins < c) return log("Not enough coins for " + ch.toUpperCase() + " (" + c + ").");
+  G.coins -= c; G.rack.push(ch); G.buys++;
+  log("Bought " + ch.toUpperCase() + " for " + c + " coins."); render();
+}
+function sellLetter(i) {
+  const ch = G.rack[i]; const gain = Math.max(1, Math.floor(price(ch) / 2));
+  G.rack.splice(i, 1); G.tray = []; G.coins += gain;
+  log("Sold " + ch.toUpperCase() + " back for " + gain + " coins."); render();
+}
+function endRound() {
+  G.prev = { ...G.prices };
+  for (const ch in G.prices) { const r = rnd(); if (r < 0.30 && G.prices[ch] > 1) G.prices[ch]--; else if (r > 0.70 && G.prices[ch] < 12) G.prices[ch]++; }
+  G.round++; G.buys = 0; G.tray = []; G.sell = false;
+  if (G.round > ROUNDS) return gameOver();
+  while (G.rack.length < 7) G.rack.push(draw());
+  G.event = EVENTS[Math.floor(rnd() * EVENTS.length)];
+  if (G.event.id === "sample") { const ch = draw(); G.rack.push(ch); log("FREE SAMPLE: you receive a " + ch.toUpperCase() + "!"); }
+  log("— Round " + G.round + ": " + G.event.name + " —");
+  render();
+}
+function gameOver() {
+  G.over = true;
+  const rank = G.coins >= 500 ? "MARKET TYCOON" : G.coins >= GOAL ? "FLOOR TRADER — you beat the Exchange!" :
+    G.coins >= 220 ? "BROKER" : G.coins >= 150 ? "TRADER TRAINEE" : "PAPER-HANDS ROOKIE";
+  document.querySelector(".cols").innerHTML = "<div class='panel over' style='grid-column:1/-1'>" +
+    "<b>GAME OVER — " + G.coins + " coins</b><br>Rank: " + rank + "<br><br>" +
+    (G.played.length ? "Words cashed in: " + G.played.map(w => w.toUpperCase()).join(", ") : "No words cashed in.") +
+    "<br><br><button onclick='location.reload()'>Play again</button></div>";
+  log("GAME OVER — final coins: " + G.coins + " | Rank: " + rank);
+}
+document.getElementById("cash").onclick = () => {
+  const w = G.tray.map(i => G.rack[i]).join("");
+  if (w.length < 3 || !WORDS.has(w)) return;
+  const p = wordPay(w);
+  const detail = w.split("").map(ch => ch.toUpperCase() + "=" + pay1(ch)).join(" + ");
+  G.tray.slice().sort((a, b) => b - a).forEach(i => G.rack.splice(i, 1));
+  G.coins += p.total; G.played.push(w);
+  log("SOLD! " + w.toUpperCase() + " = (" + detail + ") = " + p.s + " × " + p.m + " = +" + p.total + " coins.");
+  endRound(); if (!G.over) render();
+};
+document.getElementById("clear").onclick = () => { G.tray = []; render(); };
+document.getElementById("sellmode").onclick = () => { G.sell = !G.sell; render(); };
+document.getElementById("pass").onclick = () => { if (G.over) return; G.rack.push(draw(), draw()); G.rack = G.rack.slice(0, 9);
+  log("You sit this round out and pocket 2 free letters."); endRound(); if (!G.over) render(); };
+newGame();
+</script>
+</body>
+</html>
